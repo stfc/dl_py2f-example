@@ -35,6 +35,7 @@ function do_something_externally() result(ierror)
 
     if(ierror.ne.0) then
         ! raise an error or so
+        print *, "do_something_externally (F): the Python callback failed"
     endif
 
     ! we have to use an array to change because scalar objects in Python such as a float is immutable

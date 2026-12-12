@@ -64,3 +64,22 @@ jobs:
       run: python3 .github/workflows/test_dwarf.py example/build/lib/libexample.so example/build/modules/yourmodule.mod
       env:
         PYTHONPATH: ${{github.workspace}}
+
+    - name: F2P regression test
+      working-directory: ${{github.workspace}}/example/build
+      run: |
+        mkdir -p f2p/mod f2p/mod_owner f2p/mod_other
+        cd f2p
+        python3 ${{github.workspace}}/.github/workflows/gen_f2p.py .
+        nvfortran -shared -fPIC -O2 -module mod       f2p_mods.f90 -o libf2p.so
+        nvfortran -shared -fPIC -O2 -module mod_owner f2p_dup.f90  -o libowner.so
+        nvfortran -shared -fPIC -O2 -module mod_other f2p_dup.f90  -o libother.so
+        python3 ${{github.workspace}}/.github/workflows/test_f2p.py .
+      env:
+        PYTHONPATH: ${{github.workspace}}/example
+
+    - name: Hook test
+      working-directory: ${{github.workspace}}
+      run: bash .github/workflows/test_hook.sh
+      env:
+        PYTHONPATH: ${{github.workspace}}

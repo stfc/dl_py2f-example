@@ -51,7 +51,7 @@ module yourModule
         integer(kind=8)            :: ivar05 = 555
         integer, pointer           :: ivar06 => null()
         character(len=15)          :: cvar02 = 'char 02'
-        type(type_02), pointer     :: t2va02(:)! => null() 
+        type(type_02), pointer     :: t2va02(:) => null()
         integer(kind=8)            :: ivar07 = 777
         type(type_02)              :: t2va03
         integer(kind=8)            :: ivar08 = 888

@@ -1,13 +1,25 @@
 #!/usr/bin/env python3
 import sys, os, re, struct, subprocess
-from ctypes import c_bool, c_char_p, c_double, c_float, c_int, c_long, sizeof
+from ctypes import c_bool, c_byte, c_char_p, c_double, c_float, c_int, c_long, c_short, sizeof
 
 DWARF_TO_CTYPE = { 'INTEGER*4': c_int,
                    'INTEGER*8': c_long,
                    'REAL*4'   : c_float,
                    'REAL*8'   : c_double,
                    'LOGICAL*4': (c_bool, c_int),
-                   'LOGICAL*8': (c_bool, c_long) }
+                   'LOGICAL*8': (c_bool, c_long),
+                   'INTEGER*1': c_byte,
+                   'INTEGER*2': c_short,
+                   'LOGICAL*1': c_bool,
+                   'LOGICAL*2': c_bool,
+                   'COMPLEX*8': 'c_complex4',
+                   'COMPLEX*16': 'c_complex8' }
+DWARF_TO_CTYPE.update({ k.replace('*', '(kind=') + ')': v for k, v in list(DWARF_TO_CTYPE.items()) })
+DWARF_TO_CTYPE.update({ k.lower().replace('*', '(kind=') + ')': v for k, v in list(DWARF_TO_CTYPE.items()) if '*' in k })
+DWARF_TO_CTYPE.update({ 'complex(kind=4)': 'c_complex4', 'complex(kind=8)': 'c_complex8', 'integer': c_int, 'real': c_float,
+                        'logical': (c_bool, c_int), 'complex': 'c_complex4', 'double precision': c_double,
+                        'double complex': 'c_complex8', 'integer*2': c_short, 'integer*8': c_long,
+                        'logical*1': c_bool, 'logical*2': c_bool, 'logical*8': (c_bool, c_long) })
 
 def _find_readelf():
     for cmd in ['readelf', 'greadelf']:
@@ -20,16 +32,22 @@ def _find_readelf():
 
 def parse_dwarf(libpath, module_name):
     dw         = subprocess.run([_find_readelf(), '-wi', libpath], capture_output=True, text=True)
+    nvfortran  = 'NVFORTRAN' in dw.stdout
     types      = {}
     cur_off    = None
     cur_tag    = None
     cur_attr   = {}
     subranges  = []
     in_sub     = False
+    cur_module = None
+    if 'DW_TAG_variable' not in dw.stdout:
+        sys.exit(f'\nFAIL: {libpath} has no DWARF variables')
     for line in dw.stdout.splitlines():
         m = re.match(r'\s*<(\d+)><([0-9a-f]+)>:\s*Abbrev Number:\s*\d+\s*\((\S+)\)', line)
         if m:
             new_tag = m.group(3)
+            if m.group(1) == '1':
+                cur_module = '' if new_tag == 'DW_TAG_module' else None
             if new_tag == 'DW_TAG_subrange_type':
                 in_sub = True
                 continue
@@ -38,7 +56,7 @@ def parse_dwarf(libpath, module_name):
                 types[cur_off] = (cur_tag, dict(cur_attr), list(subranges))
             cur_off   = int(m.group(2), 16)
             cur_tag   = new_tag
-            cur_attr  = {}
+            cur_attr  = {'_module': cur_module}
             subranges = []
             continue
         if cur_off is None:
@@ -63,6 +81,8 @@ def parse_dwarf(libpath, module_name):
             elif ak == 'DW_AT_name':
                 nm = re.search(r'\):\s*(.+)', av)
                 cur_attr['_name'] = nm.group(1).strip() if nm else av
+                if cur_tag == 'DW_TAG_module':
+                    cur_module = cur_attr['_name'].lower()
             elif ak == 'DW_AT_byte_size':
                 try:    cur_attr['_byte_size'] = int(av)
                 except: pass
@@ -74,6 +94,8 @@ def parse_dwarf(libpath, module_name):
                 cur_attr['_linkage'] = nm.group(1).strip() if nm else av
             elif ak == 'DW_AT_external':
                 cur_attr['_external'] = av.strip().startswith('1')
+            elif ak == 'DW_AT_artificial':
+                cur_attr['_artificial'] = av.strip().startswith('1')
             elif ak == 'DW_AT_location':
                 cur_attr['_location'] = av.strip()
     if cur_off is not None:
@@ -117,7 +139,7 @@ def parse_dwarf(libpath, module_name):
                  f'_QM{module_name}E' ]
     variables = {}
     for off, (tag, attr, subs) in types.items():
-        if tag != 'DW_TAG_variable':
+        if tag != 'DW_TAG_variable' or attr.get('_module') not in (None, module_name):
             continue
         vn   = None
         lnk  = attr.get('_linkage', '')
@@ -130,25 +152,24 @@ def parse_dwarf(libpath, module_name):
         if vn is None:
             if attr.get('_external') and 'DW_OP_addr' in attr.get('_location', ''):
                 vn = attr.get('_name', '')
-        if not vn or vn in variables:
+        if not vn or vn in variables or vn.startswith('__') or attr.get('_artificial'):
             continue
         tref = attr.get('_type_ref')
         if tref is not None:
-            variables[vn] = resolve_type(tref)
+            variables[vn] = {} if nvfortran else resolve_type(tref)
 
     type_members = {}
     cur_struct   = None
     for off, (tag, attr, subs) in sorted(types.items()):
         if tag == 'DW_TAG_structure_type':
             sname = attr.get('_name', '')
-            if sname.startswith('type_') or sname.startswith('TYPE_'):
-                cur_struct = sname.lower()
-                if cur_struct not in type_members:
-                    type_members[cur_struct] = {}
+            cur_struct = sname.lower()
+            if cur_struct not in type_members:
+                type_members[cur_struct] = {}
         elif tag == 'DW_TAG_member' and cur_struct:
             mname = attr.get('_name', '').lower()
             tref  = attr.get('_type_ref')
-            info  = resolve_type(tref) if tref else {}
+            info  = resolve_type(tref) if tref and not nvfortran else {}
             info['offset'] = attr.get('_offset', -1)
             type_members[cur_struct][mname] = info
 
@@ -162,8 +183,8 @@ def run_test(libpath, modpath):
     lib    = dl_f2py.DL_DL(libpath)
     parsed = lib.parseModule(modpath)
     if parsed is None:
-        print('\nparseModule returned None — skipping DWARF comparison')
-        return 0
+        print('\nFAIL: parseModule returned None')
+        return 1
     dwarf_vars, dwarf_types = parse_dwarf(libpath, module_name)
 
     nerrors = 0
@@ -173,11 +194,22 @@ def run_test(libpath, modpath):
     for vn, dinfo in sorted(dwarf_vars.items()):
         pinfo = parsed.get(vn)
         if not isinstance(pinfo, dict):
+            print(f'  FAIL missing: {vn}: in DWARF but not parsed')
+            nerrors += 1
             continue
         dtype = dinfo.get('type')
         ptype = pinfo.get('_type')
+        if dtype and not ptype and not isinstance(dtype, str) and not dinfo.get('is_pointer') and not dinfo.get('is_char'):
+            print(f'  FAIL type: {vn}: parser has no _type  DWARF={getattr(dtype, "__name__", dtype)}')
+            nerrors += 1
         if dtype and ptype:
-            if isinstance(dtype, str):
+            if isinstance(dtype, str) and dtype.startswith('c_complex'):
+                if getattr(ptype, '__name__', '') == dtype:
+                    npass += 1
+                else:
+                    print(f'  FAIL type: {vn}: parser={getattr(ptype, "__name__", ptype)}  DWARF={dtype}')
+                    nerrors += 1
+            elif isinstance(dtype, str):
                 if isinstance(ptype, str) and ptype == dtype:
                     npass += 1
             elif isinstance(dtype, tuple):
@@ -236,6 +268,8 @@ def run_test(libpath, modpath):
         for mname, dinfo in sorted(members.items()):
             pm = pt.get(mname)
             if not isinstance(pm, dict):
+                print(f'  FAIL member: {tname}.{mname}: in DWARF but not parsed')
+                nerrors += 1
                 continue
             doff = dinfo.get('offset', -1)
             poff = pm.get('_offset', -1)
@@ -244,6 +278,14 @@ def run_test(libpath, modpath):
                     npass += 1
                 else:
                     print(f'  FAIL offset: {tname}.{mname}: parser={poff}  DWARF={doff}')
+                    nerrors += 1
+            dtype = dinfo.get('type')
+            ptype = pm.get('_type')
+            if dtype and ptype and not isinstance(dtype, str):
+                if ptype in (dtype if isinstance(dtype, tuple) else (dtype,)):
+                    npass += 1
+                else:
+                    print(f'  FAIL type: {tname}.{mname}: parser={getattr(ptype, "__name__", ptype)}  DWARF={getattr(dtype, "__name__", dtype)}')
                     nerrors += 1
 
     print(f'\n{"="*50}')
@@ -257,4 +299,4 @@ if __name__ == '__main__':
     if len(sys.argv) < 3:
         print(f'Usage: {sys.argv[0]} <libexample.so> <yourmodule.mod>')
         sys.exit(1)
-    sys.exit(run_test(sys.argv[1], sys.argv[2]))
+    sys.exit(run_test(sys.argv[1], sys.argv[2]) > 0)

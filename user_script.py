@@ -31,14 +31,10 @@ tags_calc = my_example.tags.tolist()
 assert tags_calc == tags_ref, f'tags are {tags_calc} but should be {tags_ref}'
 
 # validate Fortran-to-Python interoperability which currently only supports gfortran (nerrors=0)
-if not nerrors:
-    assert(numpy.all(my_example.angle == 120.0)), f'angle is {my_example.angle} but should be 120.0'
-    assert(my_example.coords[0,0] == -1000.0)   , f'coords[0,0] is {my_example.coords[0,0]} but should be -1000.0'
-    numpy.testing.assert_allclose(my_example.energy, 6637.433625, atol=1E-6)
-# other compilers Intel/flang/NVIDIA are skipped (nerrors>0)
-else:
-    numpy.testing.assert_allclose(my_example.energy, 6637.433625, atol=1E-6)
-    print(f'\n >>> User script (Py): Fortran-to-Python interoperability skipped for unsupported compiler ({nerrors} validation differences as expected)')
+assert nerrors == 0, f'nerrors is {nerrors} but should be 0'
+assert(numpy.all(my_example.angle == 120.0)), f'angle is {my_example.angle} but should be 120.0'
+assert(my_example.coords[0,0] == -1000.0)   , f'coords[0,0] is {my_example.coords[0,0]} but should be -1000.0'
+numpy.testing.assert_allclose(my_example.energy, 6637.433625, atol=1E-6)
 
 print(f'\n Example exiting normally. Total time used: {time.time()-t0} s')
 

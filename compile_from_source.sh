@@ -1,5 +1,9 @@
 #!/bin/bash
-# assuming the current working directory containing the compile.sh script is YOUR_CWD
+
+# force to stop and return the error code 1 at the first failure
+set -e
+
+# assuming the current working directory containing the compile_from_source.sh script is YOUR_CWD
 cwd=$PWD
 
 # download DL_PY2F and build the example project
@@ -36,3 +40,4 @@ cd $cwd
 export PYTHONPATH=$cwd
 echo $cwd
 python3 user_script.py
+python3 hook_script.py
