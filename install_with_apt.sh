@@ -30,6 +30,7 @@ cd $cwd
 export PYTHONPATH=$cwd
 echo $cwd
 python3 user_script.py
+python3 hook_script.py
 echo  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 echo  Please note apt-installed DL_PY2F works only with projects compiled with gfortran!
 echo  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!

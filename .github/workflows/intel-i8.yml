@@ -70,3 +70,9 @@ jobs:
         python3 ${{github.workspace}}/.github/workflows/test_f2p.py .
       env:
         PYTHONPATH: ${{github.workspace}}/example
+
+    - name: Hook test
+      working-directory: ${{github.workspace}}
+      run: bash .github/workflows/test_hook.sh
+      env:
+        PYTHONPATH: ${{github.workspace}}

@@ -21,7 +21,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
 pip cache remove dl_py2f || true
-pip install "dl_py2f>=1.4.2"
+pip install "dl_py2f>=1.4.3"
 
 # assuming the current working directory containing the install_with_pip.sh script is YOUR_CWD
 cwd=$PWD
@@ -41,6 +41,7 @@ cmake ..; make
 cd $cwd
 export PYTHONPATH=$cwd
 python3 user_script.py
+python3 hook_script.py
 python3 -c "import dl_py2f; print(f' DL_PY2F location:\n {dl_py2f.__file__}')"
 
 # exit the virtual environment

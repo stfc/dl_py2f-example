@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.12)
 project(My_Code
         VERSION       1.0
         DESCRIPTION  "An example source package using DL_PY2F"
-        HOMEPAGE_URL "www.gitlab.com"
+        HOMEPAGE_URL "https://github.com/stfc/dl_py2f-example"
         LANGUAGES     Fortran)
 
 # for DL_PY2F installed via PyPI (pip)
@@ -66,6 +66,7 @@ endif()
 
 
 include(${CMAKE_CURRENT_LIST_DIR}/clean.cmake)
+add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/hook)
 
 # above we compile all source files into a single shared library but in reality we could
 # compile your code, which may be large-scale, as a static library (i.e. an archive)
@@ -75,9 +76,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/clean.cmake)
 #                           do_something_externally.f90)
 #set_target_properties(example PROPERTIES LINK_FLAGS "-Wl,--whole-archive             \
 #                                                     ${YOUR_CODE_DIR}/libyour_code.a \
-#                                                     -Wl,--no-whole-archive          \
-#                                                     -Wl,--version-script=${CMAKE_CURRENT_LIST_DIR}/export.map")
-# hint: use a version script to control symbols to export and prevent name clashing
+#                                                     -Wl,--no-whole-archive")
 
 
 

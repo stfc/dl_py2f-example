@@ -9,8 +9,8 @@ integer function main_of_your_code() result(nerrors)
     implicit none
 
     integer                     :: i, j, ierror
-    integer     , external      :: do_something_externally
-    integer     , external      :: get_coords
+    integer(kind=8), external   :: do_something_externally
+    integer        , external   :: get_coords
 
     nerrors = 0
 

@@ -259,7 +259,7 @@ def runTwoLibraries(out):
             r['failures'].append(f'x and tv%n read as {[ m.x, m.tv.n ]} instead of [7, 5]')
         owner.dup_set(42)
         if [ m.x, m.tv.n, m.d, m.tv.dt ] != [ 42, 42, 42.0, 42.0 ]:
-            r['failures'].append(f'x, tv%n, d and tv%dt read as {[ m.x, m.tv.n, m.d, m.tv.dt ]} after dup_set(42)')
+            r['failures'].append(f'x, tv%n, d, and tv%dt read as {[ m.x, m.tv.n, m.d, m.tv.dt ]} after dup_set(42)')
         m.x    = 99
         m.tv.n = 77
         if [ owner.dup_getx(), owner.dup_gettvn() ] != [ 99, 77 ]:
