@@ -54,6 +54,9 @@ integer function main_of_your_code() result(nerrors)
     print *
     print *, "main (F): calling to the subroutine do_something_externally()..."
     ierror = do_something_externally()
+    if(ierror.ne.0) then
+        nerrors = nerrors + 1
+    endif
 
     print *
     print *, "main (F): var01_of_real of module yourModule =", var01_of_real
