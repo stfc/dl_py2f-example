@@ -6,6 +6,11 @@ on:
       - main
   pull_request:
     branches: [ "main" ]
+  workflow_call:
+    inputs:
+      dl_py2f_ref:
+        type: string
+        default: main
   workflow_dispatch:
 
 env:
@@ -17,6 +22,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+      with:
+        repository: stfc/dl_py2f-example
 
     - name: Install NVIDIA HPC SDK
       run: |
@@ -33,7 +40,10 @@ jobs:
 
     - name: Clone DL_PY2F
       working-directory: ${{github.workspace}}/example
-      run: git clone https://github.com/stfc/dl_py2f.git dl_py2f
+      run: |
+        git clone https://github.com/stfc/dl_py2f.git dl_py2f
+        git -C dl_py2f fetch origin ${{ inputs.dl_py2f_ref || 'main' }}
+        git -C dl_py2f checkout FETCH_HEAD
 
     - name: mkdir
       working-directory: ${{github.workspace}}/example

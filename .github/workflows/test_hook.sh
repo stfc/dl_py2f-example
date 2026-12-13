@@ -12,13 +12,13 @@ readelf -rW $C | grep -i my_hook | grep -E 'JUMP_SLOT|GLOB_DAT' > /dev/null || {
 readelf -d $A | grep NEEDED | grep libmy_code.so > /dev/null || { echo "FAIL: libmy_app.so does not link libmy_code.so"; exit 1; }
 
 $B/hook/my_program | tee $B/my_program.log
-n=$(grep -c 'The placeholder ran' $B/my_program.log || true)
-[ "$n" = 4 ] || { echo "FAIL: my_program ran the placeholder $n times instead of 4"; exit 1; }
+n=$(grep -c 'The dummy subroutine ran' $B/my_program.log || true)
+[ "$n" = 4 ] || { echo "FAIL: my_program ran the dummy subroutine $n times instead of 4"; exit 1; }
 
 rm -f $B/ld_debug.*
 LD_DEBUG=bindings LD_DEBUG_OUTPUT=$B/ld_debug python3 hook_script.py | tee $B/hook_script.log
 grep -h -i 'my_hook' $B/ld_debug.* | grep 'libmy_code.so' | grep 'to .*libmy_app.so' > /dev/null || { echo "FAIL: my_hook of libmy_code.so is not bound to libmy_app.so"; exit 1; }
-! grep -q 'The placeholder ran' $B/hook_script.log || { echo "FAIL: the placeholder ran under Python"; exit 1; }
+! grep -q 'The dummy subroutine ran' $B/hook_script.log || { echo "FAIL: the dummy subroutine ran under Python"; exit 1; }
 
 if python3 -c 'from example.hook import MyApp, run
 def callback(*args) -> int:
